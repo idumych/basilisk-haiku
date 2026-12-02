@@ -1,6 +1,6 @@
 name			basilisk
 version			@VERSION@-@REVISION@
-architecture		x86_64
+architecture		@ARCH@
 summary			"Basilisk web browser (unofficial community port)"
 description		"@DESCRIPTION@"
 packager		"Basilisk for Haiku community port"
@@ -28,10 +28,7 @@ provides		{
 # in the description.
 requires		{
 	haiku >= r1~beta6
-	nspr
-	nss
-	libevent
-	libffi
+@BUNDLED_REQUIRES@	libffi
 	fontconfig
 	freetype
 	zlib

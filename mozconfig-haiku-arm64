@@ -1,0 +1,88 @@
+# Basilisk for Renku OS arm64, cross-built on an x86_64 Linux host.
+# Same options as mozconfig-haiku, plus the cross toolchain and a sysroot made from Renku's
+# arm64 packages (see tools/haiku-arm64/README.md). Set HAIKU_ARM64 (the toolchain folder)
+# and BASILISK_ARM64_OBJ before running mach.
+
+mk_add_options MOZ_OBJDIR=${BASILISK_ARM64_OBJ:-@TOPSRCDIR@/obj-haiku-arm64}
+mk_add_options MOZ_MAKE_FLAGS=-j${BASILISK_JOBS:-16}
+mk_add_options AUTOCLOBBER=1
+
+_sysroot=$HAIKU_ARM64/sysroot-basilisk
+_h=$_sysroot/develop/headers
+_inc=""
+# The directories Haiku's native gcc searches, as system directories (after the build's
+# own -I: os/media/MediaDecoder.h would otherwise hide Mozilla's MediaDecoder.h). Not every
+# directory under os/: that puts os/drivers/pcmcia/memory.h in front of <memory.h>.
+for _d in "" app device drivers game interface kernel locale media mail midi midi2 net \
+		storage support translation add-ons/graphics add-ons/input_server \
+		add-ons/screen_saver add-ons/tracker be_apps/NetPositive be_apps/Tracker; do
+	[ -d "$_h/os/$_d" ] && _inc="$_inc -isystem $_h/os${_d:+/$_d}"
+done
+_inc="$_inc -isystem $HAIKU_ARM64/deps/include"
+# The C library's headers go after the compiler's C++ headers, bsd first (see
+# tools/haiku-arm64/README.md).
+for _d in $_h/bsd $_h/gnu $_h/posix $_h; do _inc="$_inc -idirafter $_d"; done
+
+export CC="$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-gcc --sysroot=$_sysroot$_inc"
+export CXX="$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-g++ --sysroot=$_sysroot$_inc"
+# The include flags are part of CC/CXX: configure's header checks don't pass CFLAGS.
+export LDFLAGS="-B$_sysroot/develop/lib -L$_sysroot/develop/lib -L$_sysroot/lib -L$HAIKU_ARM64/deps/lib -Wl,-rpath-link=$_sysroot/lib -Wl,-rpath-link=$HAIKU_ARM64/deps/lib"
+export AR=$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-ar
+export RANLIB=$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-ranlib
+export STRIP=$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-strip
+export OBJCOPY=$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-objcopy
+export NM=$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-nm
+export LD=$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-ld
+export READELF=$HAIKU_ARM64/generated/cross-tools-arm64/bin/aarch64-unknown-haiku-readelf
+export HOST_CC=gcc
+export HOST_CXX=g++
+export PKG_CONFIG_LIBDIR=$_sysroot/develop/lib/pkgconfig:$HAIKU_ARM64/deps/lib/pkgconfig
+unset PKG_CONFIG_PATH
+export PATH=$HAIKU_ARM64/generated/cross-tools-arm64/bin:$HAIKU_ARM64/bin:$HAIKU_ARM64/deps/bin:$PATH
+unset _sysroot _h _inc _d
+
+ac_add_options --target=aarch64-unknown-haiku
+ac_add_options --host=x86_64-pc-linux-gnu
+# The cross binutils have no gold; without this configure finds the host's x86 ld.gold.
+ac_add_options --disable-gold
+
+ac_add_options --enable-application=basilisk
+ac_add_options --enable-default-toolkit=cairo-haiku
+ac_add_options --enable-optimize="-O2 -w"
+ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
+ac_add_options --disable-tests
+# Official Basilisk branding: permission from Basilisk's lead developer for the Haiku port
+# (discuss.haiku-os.org/t/16046). Basilisk's confvars.sh: basilisk/branding/official.
+ac_add_options --enable-official-branding
+ac_add_options --enable-update-channel=release
+ac_add_options --enable-devtools
+ac_add_options --with-pthreads
+
+# System libraries: Renku's arm64 ports, plus NSPR, NSS and libevent cross-built into
+# $HAIKU_ARM64/deps and shipped in the package (Renku arm64 has no packages for them)
+ac_add_options --with-system-nspr
+ac_add_options --with-system-nss
+ac_add_options --with-system-zlib
+ac_add_options --with-system-bz2
+ac_add_options --with-system-ffi
+ac_add_options --with-system-jpeg
+ac_add_options --disable-libjpeg-turbo
+
+# Things Haiku can't have yet
+ac_add_options --disable-jemalloc
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+ac_add_options --disable-maintenance-service
+ac_add_options --disable-webrtc
+ac_add_options --disable-npapi
+ac_add_options --disable-dbus
+ac_add_options --disable-necko-wifi
+ac_add_options --disable-pulseaudio
+ac_add_options --disable-gamepad
+ac_add_options --disable-elf-hack
+ac_add_options --enable-strip
+ac_add_options --disable-parental-controls
+ac_add_options --disable-synth-speechd
+ac_add_options --disable-gpsd
+ac_add_options --disable-accessibility

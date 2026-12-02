@@ -1,17 +1,22 @@
 #!/bin/sh
-# Build basilisk-<version>-<revision>-x86_64.hpkg from a packaged objdir.
+# Build basilisk-<version>-<revision>-<arch>.hpkg from a packaged objdir.
 #
 #   ./mach package          # stages $OBJDIR/dist/basilisk
 #   packaging/haiku/build-hpkg.sh [OBJDIR] [OUTDIR] [REVISION]
 #
 # Installs to apps/Basilisk with a Deskbar menu link and bin/basilisk.
-# Run on Haiku (needs package, mimeset). Unofficial community port.
+# x86_64: run on Haiku (needs package, mimeset).
+# arm64: run on the Linux build host with HAIKU_ARCH=arm64 and HAIKU_ARM64 set (see
+# tools/haiku-arm64/README.md); it uses the host's package and addattr, and ships
+# NSPR, NSS and libevent from $HAIKU_ARM64/deps in apps/Basilisk/lib, since Renku
+# arm64 has no packages for them. Unofficial community port.
 set -e
 
 here=$(cd "$(dirname "$0")" && pwd)
 objdir=${1:-${MOZ_OBJDIR:-obj}}
 outdir=${2:-.}
 revision=${3:-1}
+arch=${HAIKU_ARCH:-x86_64}
 appdir="$objdir/dist/basilisk"
 
 if [ ! -x "$appdir/basilisk" ]; then
@@ -33,20 +38,53 @@ ln -s ../../../../apps/Basilisk/basilisk \
 	"$stage/data/deskbar/menu/Applications/Basilisk"
 ln -s ../apps/Basilisk/basilisk "$stage/bin/basilisk"
 
-# Make sure Tracker sees the app signature/icon attached at link time.
-mimeset -f "$stage/apps/Basilisk/basilisk" "$stage/apps/Basilisk/basilisk-bin" \
-	2>/dev/null || true
+bundled_requires='	nspr\
+	nss\
+	libevent\
+'
+if [ "$arch" = x86_64 ]; then
+	# Make sure Tracker sees the app signature/icon attached at link time.
+	mimeset -f "$stage/apps/Basilisk/basilisk" "$stage/apps/Basilisk/basilisk-bin" \
+		2>/dev/null || true
+else
+	: "${HAIKU_ARM64:?set HAIKU_ARM64 to the arm64 toolchain folder}"
+	PATH=$HAIKU_ARM64/bin:$PATH
+	deps=$HAIKU_ARM64/deps/lib
+	mkdir -p "$stage/apps/Basilisk/lib"
+	for lib in libnspr4 libplc4 libplds4 libnss3 libnssutil3 libsmime3 libssl3 \
+			libsoftokn3 libfreebl3 libnssckbi libsqlite3 \
+			libevent-2.1 libevent_core-2.1 libevent_extra-2.1 libevent_pthreads-2.1; do
+		for f in "$deps/$lib".so*; do
+			[ -e "$f" ] && cp -a "$f" "$stage/apps/Basilisk/lib/"
+		done
+	done
+	for f in libnspr4 libnss3 libsoftokn3 libsqlite3 libevent-2.1; do
+		ls "$stage/apps/Basilisk/lib/$f".so* >/dev/null 2>&1 \
+			|| { echo "build-hpkg.sh: $f not in $deps" >&2; exit 1; }
+	done
+	bundled_requires=
+	# The host's mimeset doesn't recognise arm64 binaries; write the type and
+	# signature it would have written.
+	for f in basilisk basilisk-bin; do
+		[ -f "$stage/apps/Basilisk/$f" ] || continue
+		addattr -t mime BEOS:TYPE application/x-vnd.Be-elfexecutable \
+			"$stage/apps/Basilisk/$f"
+		addattr -t mime BEOS:APP_SIG application/x-vnd.Basilisk \
+			"$stage/apps/Basilisk/$f"
+	done
+fi
 
 # Description from description.txt (one paragraph; quotes and sed specials escaped).
 description=$(tr '\n' ' ' < "$here/description.txt" | sed -e 's/ *$//' \
 	-e 's/["\\]/\\&/g' -e 's/[&|]/\\&/g')
 sed -e "s/@VERSION@/$version/g" -e "s/@REVISION@/$revision/g" \
+	-e "s/@ARCH@/$arch/g" -e "s|@BUNDLED_REQUIRES@|$bundled_requires|" \
 	-e "s|@DESCRIPTION@|$description|" \
 	"$here/PackageInfo.in" > "$stage/.PackageInfo"
 
 mkdir -p "$outdir"
 outdir=$(cd "$outdir" && pwd)
-out="$outdir/basilisk-$version-$revision-x86_64.hpkg"
+out="$outdir/basilisk-$version-$revision-$arch.hpkg"
 rm -f "$out"
 package create -C "$stage" -i "$stage/.PackageInfo" "$out"
 echo "$out"
