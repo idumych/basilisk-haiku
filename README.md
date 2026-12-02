@@ -12,7 +12,8 @@ Basilisk keeps its engine, UXP, in the `platform` submodule. The Haiku changes t
 
 ## Progress
 
-Basilisk 52.9.0 runs on Haiku R1/beta6 x86_64 with the official Basilisk branding; see
+Basilisk 52.9.0 runs on Haiku R1/beta6 x86_64 and on Renku OS arm64 with the official
+Basilisk branding; see
 [Screenshots](#screenshots) and the [releases](https://github.com/idumych/basilisk-haiku/releases).
 Earlier builds: a [local test page](docs/screenshots/test-page-2026-11-22.png) and
 [haiku-os.org](docs/screenshots/haiku-os-org-2026-11-22.png) under the old unofficial "Snake" name.
@@ -47,12 +48,20 @@ Basilisk 52.9.0 on Haiku R1/beta6, loading https://www.haiku-os.org over HTTPS.
 
 The About window with the official Basilisk branding, over the first-run page.
 
+![Basilisk on Renku OS arm64 showing example.com over HTTPS](docs/screenshots/renku-arm64-https-example-com.png)
+
+Basilisk 52.9.0-2 on Renku OS arm64 (nightly build00107 in QEMU), loading https://example.com over HTTPS.
+
 ## Install
 
-Haiku R1/beta6 x86_64: download `basilisk-52.9.0-1-x86_64.hpkg` from the
-[releases](https://github.com/idumych/basilisk-haiku/releases) and run
-`pkgman install ./basilisk-52.9.0-1-x86_64.hpkg`. It is an unofficial community port, not
-supported by the Basilisk developers.
+Download the package for your system from the
+[releases](https://github.com/idumych/basilisk-haiku/releases) and install it with pkgman:
+
+- Haiku R1/beta6 x86_64 (also Renku OS x86_64): `pkgman install ./basilisk-52.9.0-2-x86_64.hpkg`
+- Renku OS arm64: `pkgman install ./basilisk-52.9.0-2-arm64.hpkg` (tested in QEMU, not yet on
+  hardware; no WebGL or spell checking there yet)
+
+It is an unofficial community port, not supported by the Basilisk developers.
 
 ## Status (November 2026)
 
@@ -81,6 +90,7 @@ and `haiku-all` merges them all for the full build.
 See [BUILDING-HAIKU.md](https://github.com/idumych/basilisk-haiku/blob/haiku-all/BUILDING-HAIKU.md) on the `haiku-all` branch:
 the HaikuPorts packages to install, the mozconfig, the build commands, and the gotchas we hit
 (Haiku R1/beta6 x86_64; about 16 GB RAM and 10 GB disk). The release packages are built from the `haiku-all` branch.
+The Renku OS arm64 package is cross-built on Linux: see [tools/haiku-arm64/README.md](tools/haiku-arm64/README.md).
 
 Licence: MPL 2.0, as upstream.
 
