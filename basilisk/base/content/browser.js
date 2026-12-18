@@ -1326,13 +1326,16 @@ var gBrowserInit = {
       Cu.reportError("Could not end startup crash tracking: " + ex);
     }
 
-    // Delay this a minute because there's no rush
-    setTimeout(() => {
-      this.gmpInstallManager = new GMPInstallManager();
-      // We don't really care about the results, if someone is interested they
-      // can check the log.
-      this.gmpInstallManager.simpleCheckAndInstall().then(null, () => {});
-    }, 1000 * 60);
+    // Delay this a minute because there's no rush. Skipped where there are no
+    // Gecko media plugins to install (media.gmp-provider.enabled is false on Haiku).
+    if (Services.prefs.getBoolPref("media.gmp-provider.enabled", false)) {
+      setTimeout(() => {
+        this.gmpInstallManager = new GMPInstallManager();
+        // We don't really care about the results, if someone is interested they
+        // can check the log.
+        this.gmpInstallManager.simpleCheckAndInstall().then(null, () => {});
+      }, 1000 * 60);
+    }
 
     SessionStore.promiseInitialized.then(() => {
       // Bail out if the window has been closed in the meantime.
