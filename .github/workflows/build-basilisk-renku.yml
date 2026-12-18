@@ -3,11 +3,22 @@ name: Build Basilisk for Renku OS (x86_64, arm64)
 # Cross-builds the Renku OS .hpkg packages on Linux (tools/haiku-arm64/README.md):
 # the cross compiler comes from Renku's own image (ghcr.io/renkuos/cross-compiler), the
 # sysroot from Renku's system packages plus the ports each architecture uses (Renku's arm64
-# ports; HaikuPorts on x86_64). Manual only: the packages are tested in Renku VMs before
-# a release, then attached to it by hand.
+# ports; HaikuPorts on x86_64). It never publishes: the packages are tested in Renku VMs
+# before a release, then attached to it by hand. It runs on pushes to haiku-all that change
+# the cross build (the repository's default branch has no workflows, so workflow_dispatch
+# can't be used until it does) and by hand.
 
 on:
   workflow_dispatch:
+  push:
+    branches: [haiku-all]
+    paths:
+      - .github/workflows/build-basilisk-renku.yml
+      - tools/haiku-arm64/**
+      - mozconfig-haiku-arm64
+      - mozconfig-renku-x86_64
+      - packaging/haiku/**
+      - haiku-app.env
 
 permissions:
   contents: read
