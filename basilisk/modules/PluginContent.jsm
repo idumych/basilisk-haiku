@@ -976,8 +976,13 @@ PluginContent.prototype = {
             return;
         });
 
-    let pref = Services.prefs.getBranch("dom.ipc.plugins.reportCrashURL");
-    optInCB.checked = pref.getBoolPref("");
+    // There's no crash reporter, so the pref may not exist: getBoolPref would
+    // throw and leave the crashed-plugin overlay empty.
+    let reportURL = false;
+    try {
+      reportURL = Services.prefs.getBoolPref("dom.ipc.plugins.reportCrashURL");
+    } catch (e) {}
+    optInCB.checked = reportURL;
 
     statusDiv.setAttribute("status", state);
 
