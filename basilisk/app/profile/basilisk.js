@@ -699,12 +699,6 @@ pref("findbar.modalHighlight", true);
 pref("accessibility.loadedInLastSession", false);
 
 #ifdef MOZ_ENABLE_NPAPI
-#ifdef MOZ_WIDGET_HAIKU
-// Haiku: NPAPI is compiled in only because WebRTC needs it (Gecko media plugins
-// use the plugin process code). There are no NPAPI plugins for Haiku, so don't
-// look for or load any.
-pref("plugin.disable", true);
-#endif
 pref("plugins.click_to_play", true);
 pref("plugins.testmode", false);
 
