@@ -1327,8 +1327,10 @@ var gBrowserInit = {
     }
 
     // Delay this a minute because there's no rush. Skipped where there are no
-    // Gecko media plugins to install (media.gmp-provider.enabled is false on Haiku).
-    if (Services.prefs.getBoolPref("media.gmp-provider.enabled", false)) {
+    // Gecko media plugins to download (media.gmp-manager.updateEnabled is false
+    // on Haiku).
+    if (Services.prefs.getBoolPref("media.gmp-provider.enabled", false) &&
+        Services.prefs.getBoolPref("media.gmp-manager.updateEnabled", true)) {
       setTimeout(() => {
         this.gmpInstallManager = new GMPInstallManager();
         // We don't really care about the results, if someone is interested they

@@ -1,0 +1,29 @@
+name			basilisk_openh264
+version			@VERSION@-@REVISION@
+architecture		@ARCH@
+summary			"OpenH264 video codec for Basilisk's WebRTC calls"
+description		"Cisco's OpenH264 codec as a Gecko media plugin, so that Basilisk can \
+use H.264 in WebRTC calls. Basilisk works without it (VP8/VP9 calls). Built from \
+source for Renku OS / Haiku: Cisco's patent licence for its own OpenH264 binaries \
+does not cover this build."
+packager		"Basilisk for Haiku community port"
+vendor			"Basilisk for Haiku (unofficial community port)"
+copyrights		{
+	"2013-2026 Cisco Systems"
+}
+licenses		{
+	"BSD (2-clause)"
+}
+urls			{
+	"https://www.openh264.org/"
+	"https://github.com/cisco/openh264"
+}
+
+provides		{
+	basilisk_openh264 = @VERSION@
+}
+
+requires		{
+	haiku >= r1~beta6
+	lib:libstdc++
+}

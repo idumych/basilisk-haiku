@@ -1252,10 +1252,12 @@ pref("media.gmp.trial-create.enabled", true);
 pref("browser.cache.frecency_experiment", -1);
 
 #ifdef MOZ_WIDGET_HAIKU
-// Haiku: no Gecko media plugins (OpenH264, CDMs) are built for Haiku. Don't list
-// them in the add-on manager or ask Mozilla's update server for them. WebRTC uses
+// Haiku: Cisco builds no OpenH264 for Haiku, so never ask Mozilla's update server
+// for media plugins. OpenH264 comes from the separate basilisk_openh264 package,
+// in <add-ons>/GeckoMediaPlugins/gmp-gmpopenh264/<version>/ (tools/openh264/README.md);
+// it is listed in the add-on manager and gives WebRTC H.264. Without it WebRTC uses
 // its built-in VP8/VP9 and Opus.
-pref("media.gmp-provider.enabled", false);
+pref("media.gmp-provider.enabled", true);
 pref("media.gmp-manager.updateEnabled", false);
 #else
 // Enable GMP support in the addon manager.
