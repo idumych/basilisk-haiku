@@ -152,6 +152,8 @@ jobs:
         run: |
           cd "$W"
           mkdir -p shots
+          # Ubuntu 24.04 has ImageMagick 6, without the magick command
+          command -v magick > /dev/null || magick() { convert "$@"; }
           cp /usr/share/AAVMF/AAVMF_CODE.fd efi.fd 2>/dev/null || cp /usr/share/qemu-efi-aarch64/QEMU_EFI.fd efi.fd
           truncate -s 64M efi.fd; truncate -s 64M vars.fd
           qemu-system-aarch64 -M virt -cpu cortex-a72 -smp 4 -m 4096 \
