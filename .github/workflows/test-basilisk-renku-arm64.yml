@@ -1,0 +1,217 @@
+name: Test Basilisk on Renku OS arm64 (emulated)
+
+# Boots Renku's arm64 nightly in QEMU (emulated aarch64, no KVM) on a 20 GB disk with the
+# arm64 package from the newest "Build Basilisk for Renku OS" run that has one in its packages
+# folder, opens Basilisk with one tab and then two, and takes screenshots. Results
+# (screenshots, serial log) are uploaded for a person to look at; nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: 'Run ID of the build workflow (blank = the last successful one on haiku-all)'
+        required: false
+        default: ''
+  push:
+    branches: [haiku-all]
+    paths:
+      - .github/workflows/test-basilisk-renku-arm64.yml
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: /mnt/w
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Host packages
+        run: |
+          sudo mkdir -p "$W" && sudo chown "$(id -u):$(id -g)" "$W"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 \
+            socat imagemagick zstd python3
+
+      - name: Renku repository version
+        id: renku
+        run: |
+          v=$(curl -fsSL "https://renkuos.freemyip.com/repo/arm64/" \
+            | grep -oE "haiku-r1~[a-z0-9]+_hrev[0-9]+_[0-9]+-1-arm64\.hpkg" | head -1)
+          [ -n "$v" ]; echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      # bfs_shell, built by the build workflow's make-sysroot.sh
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.W }}/tc
+          key: renku-cross-arm64-${{ steps.renku.outputs.version }}-${{ hashFiles('tools/haiku-arm64/**') }}
+          restore-keys: renku-cross-arm64-
+          fail-on-cache-miss: true
+
+      - name: Package from the build
+        run: |
+          run="${{ inputs.build_run }}"
+          # Default: the newest build run that has an arm64 package (the run may still be busy
+          # with x86_64)
+          if [ -z "$run" ]; then
+            for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow build-basilisk-renku.yml \
+                --branch haiku-all --limit 10 --json databaseId -q '.[].databaseId'); do
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" -q '.artifacts[].name' \
+                | grep -qx basilisk-renku-arm64 && { run=$id; break; }
+            done
+          fi
+          echo "build run: $run"
+          gh run view "$run" -R "$GITHUB_REPOSITORY" --json headSha,url -q '.headSha+" "+.url'
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n basilisk-renku-arm64 -D "$W/pkg"
+          ls -l "$W/pkg"; sha256sum "$W"/pkg/*.hpkg
+
+      - name: Renku arm64 nightly on a 20 GB disk
+        run: |
+          cd "$W"
+          img=$(gh release view nightly -R RenkuOS/Source --json assets -q '.assets[].name' \
+            | grep -E '^RenkuOS-arm64-.*\.img\.zst$' | head -1)
+          echo "$img"
+          gh release download nightly -R RenkuOS/Source -p "$img" -p "$img.sha256"
+          sha256sum -c "$img.sha256"
+          zstd -dq "$img" -o disk.img && rm "$img"
+          # BFS (partition 2) to the end of a 20 GB disk, then the file system grown with it
+          truncate -s 20G disk.img
+          printf 'label: dos\nstart=8192, size=65536, type=ef\nstart=73728, type=eb\n' | sfdisk -q disk.img
+          size=$(( ($(stat -c %s disk.img) / 512 - 73728) * 512 ))
+          bfs() { "$W/tc/bin/bfs_shell" --start-offset $((73728 * 512)) --end-offset $((73728 * 512 + size)) disk.img; }
+          printf 'resizefs %s\nquit\n' "$size" | bfs | tail -2
+
+          # Test pages, the package, and a test run started by UserBootscript
+          mkdir -p t
+          for n in one two; do
+            printf '<!DOCTYPE html><title>Tab %s</title><body style="font:24px sans-serif"><h1>Basilisk test page %s</h1><p>Renku OS arm64</p></body>\n' $n $n > t/$n.html
+          done
+          cat > t/btest.sh <<'EOF'
+          #!/bin/sh
+          # Basilisk test, started from UserBootscript; lines go to the serial log
+          say() { echo "BTEST: $*" > /dev/dprintf; }
+          # Every window's title (Gecko has a hidden window too)
+          titles() {
+            n=$(hey application/x-vnd.Basilisk count Window 2>/dev/null | grep '"result"' | grep -oE ': [0-9]+' | grep -oE '[0-9]+')
+            k=0; while [ "$k" -lt "${n:-0}" ]; do
+              hey application/x-vnd.Basilisk get Title of Window $k 2>/dev/null | grep '"result"' | sed 's/.*: //'
+              k=$((k + 1)); done | tr '\n' ' '
+          }
+          sleep 20
+          say start
+          date -u @DATE@ > /dev/null 2>&1
+          B=/boot/home/config/apps/Basilisk/basilisk
+          say "sig $(catattr -d BEOS:APP_SIG $B 2>&1)"
+          say "pkg $(ls /boot/home/config/packages)"
+          $B file:///boot/home/one.html > /boot/home/basilisk.log 2>&1 &
+          for i in $(seq 120); do
+            titles | grep -q 'Tab one' && break
+            sleep 10
+          done
+          say "after ${i}0 s, windows: $(titles)"
+          sleep 60
+          say "shot one-tab"
+          sleep 30
+          $B file:///boot/home/two.html >> /boot/home/basilisk.log 2>&1
+          for i in $(seq 60); do
+            titles | grep -q 'Tab two' && break
+            sleep 10
+          done
+          say "after ${i}0 s, windows: $(titles)"
+          sleep 60
+          say "shot two-tabs"
+          sleep 30
+          say "teams $(ps | grep -c '/basilisk')"
+          ls /boot/system/var/log/*.report /boot/home/Desktop/*.report 2>/dev/null | while read -r f; do say "crash report $f"; done
+          while IFS= read -r l; do say "log: $l"; done < /boot/home/basilisk.log
+          say done
+          EOF
+          sed -i "s/@DATE@/$(date -u +%m%d%H%M%Y)/" t/btest.sh
+          { printf '\n/bin/sh /boot/home/btest.sh &\n'; } > t/boot-add
+          printf 'cp /myfs/home/config/settings/boot/UserBootscript :%s\nquit\n' "$W/t/UserBootscript" | bfs > /dev/null
+          cat t/boot-add >> t/UserBootscript
+          {
+            echo "mkdir -p /myfs/home/config/packages"
+            for f in "$W"/pkg/*.hpkg; do echo "cp :$f /myfs/home/config/packages/"; done
+            echo "cp :$W/t/one.html /myfs/home/"
+            echo "cp :$W/t/two.html /myfs/home/"
+            echo "cp :$W/t/btest.sh /myfs/home/"
+            echo "rm /myfs/home/config/settings/boot/UserBootscript"
+            echo "cp :$W/t/UserBootscript /myfs/home/config/settings/boot/"
+            echo "ls /myfs/home/config/packages"
+            echo "sync"
+            echo "quit"
+          } | bfs | tail -4
+
+      - name: Boot and test
+        run: |
+          cd "$W"
+          mkdir -p shots
+          cp /usr/share/AAVMF/AAVMF_CODE.fd efi.fd 2>/dev/null || cp /usr/share/qemu-efi-aarch64/QEMU_EFI.fd efi.fd
+          truncate -s 64M efi.fd; truncate -s 64M vars.fd
+          qemu-system-aarch64 -M virt -cpu cortex-a72 -smp 4 -m 4096 \
+            -drive if=pflash,format=raw,file=efi.fd,readonly=on -drive if=pflash,format=raw,file=vars.fd \
+            -device ramfb -device qemu-xhci -device usb-kbd -device usb-tablet \
+            -drive file=disk.img,if=none,format=raw,id=hd0 -device virtio-blk-device,drive=hd0 \
+            -netdev user,id=n0 -device virtio-net-device,netdev=n0 \
+            -display none -serial file:serial.log \
+            -monitor unix:monitor.sock,server,nowait -qmp unix:qmp.sock,server,nowait &
+          shot() { echo "screendump $W/shots/$1.ppm" | socat - UNIX-CONNECT:monitor.sock > /dev/null; sleep 2
+            magick "shots/$1.ppm" "shots/$1.png" && rm "shots/$1.ppm"; echo "shot $1"; }
+          click() { python3 - "$1" "$2" "$3" "$4" <<'EOF'
+          import json, socket, sys, time
+          x, y, w, h = (int(a) for a in sys.argv[1:5])
+          s = socket.socket(socket.AF_UNIX); s.connect("qmp.sock"); f = s.makefile("rw")
+          def cmd(c):
+              f.write(json.dumps(c) + "\n"); f.flush()
+              while True:
+                  r = json.loads(f.readline())
+                  if "return" in r or "error" in r: return r
+          f.readline(); cmd({"execute": "qmp_capabilities"})
+          ev = lambda d: {"execute": "input-send-event", "arguments": {"events": d}}
+          cmd(ev([{"type": "abs", "data": {"axis": "x", "value": x * 32767 // w}},
+                  {"type": "abs", "data": {"axis": "y", "value": y * 32767 // h}}]))
+          time.sleep(0.3)
+          cmd(ev([{"type": "btn", "data": {"down": True, "button": "left"}}])); time.sleep(0.15)
+          cmd(ev([{"type": "btn", "data": {"down": False, "button": "left"}}]))
+          EOF
+          }
+          # Boot: wait for the desktop's first-boot prompt (or the desktop) to settle
+          sleep 240
+          for i in $(seq 30); do
+            shot "boot-$i"
+            n=$(magick "shots/boot-$i.png" -format '%k' info:)
+            [ "$n" -gt 50 ] && break
+            sleep 20
+          done
+          sleep 30; shot prompt
+          read -r w h <<< "$(magick shots/prompt.png -format '%w %h' info:)"
+          # "Try it out": the prompt is centred, its button 270, 185 from the centre at 1024x768
+          click $((w / 2 + 266)) $((h / 2 + 182)) "$w" "$h"
+          sleep 60; shot desktop
+          done_ok=0
+          for i in $(seq 360); do
+            grep -aq 'BTEST: shot one-tab' serial.log && [ ! -f shots/one-tab.png ] && shot one-tab
+            grep -aq 'BTEST: shot two-tabs' serial.log && [ ! -f shots/two-tabs.png ] && shot two-tabs
+            grep -aq 'BTEST: done' serial.log && { done_ok=1; break; }
+            [ $((i % 30)) -eq 0 ] && shot "wait-$i"
+            sleep 10
+          done
+          shot final
+          grep -a 'BTEST' serial.log || true
+          echo "quit" | socat - UNIX-CONNECT:monitor.sock > /dev/null || true
+          [ "$done_ok" = 1 ]
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renku-arm64-test
+          path: |
+            ${{ env.W }}/shots
+            ${{ env.W }}/serial.log
