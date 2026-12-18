@@ -128,6 +128,8 @@ build_nss() {
 	#  - NSS_DISABLE_DBM=1 (no legacy DBM database, libnssdbm3; Basilisk uses sql:),
 	#  - only lib/ is built: no command-line tools, no tests, no lib/dbm.
 	# Cross-compiling, cmd/shlibsign can't run, so there are no .chk files (FIPS mode only).
+	# nsinstall runs on this host: OS_LIBS= drops Haiku's -lbe -lbsd from its link (they only
+	# resolved on a host with Cosmoe/Hokku's libbe installed).
 	xf="$XCFLAGS $XLDFLAGS"
 	set -- OS_ARCH=Haiku OS_TARGET=Haiku OS_TEST=aarch64 OS_RELEASE= CPU_ARCH=aarch64 \
 		USE_64=1 CROSS_COMPILE=1 NATIVE_CC=gcc \
@@ -138,7 +140,7 @@ build_nss() {
 		NSS_DISABLE_GTESTS=1 USE_SYSTEM_ZLIB=1 ZLIB_LIBS="-L$B/zlib/lib -lz" \
 		ZLIB_INCLUDE_DIR="$B/zlib/pkg/develop/headers"
 	( cd "$s" && export CC="$CC $xf" CCC="$CXX $xf" \
-		&& make -C coreconf/nsinstall program "$@" \
+		&& make -C coreconf/nsinstall program "$@" OS_LIBS= \
 		&& make export "$@" \
 		&& make -C lib libs "$@" ) > "$LOG/nss-build.log" 2>&1 || logtail "$LOG/nss-build.log"
 
