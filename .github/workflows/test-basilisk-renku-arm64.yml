@@ -108,7 +108,10 @@ jobs:
           B=/boot/home/config/apps/Basilisk/basilisk
           say "sig $(catattr -d BEOS:APP_SIG $B 2>&1)"
           say "pkg $(ls /boot/home/config/packages)"
-          $B file:///boot/home/one.html > /boot/home/basilisk.log 2>&1 &
+          # A fresh profile without the default-browser question (its dialog held up the tab strip)
+          P=/boot/home/bprofile; mkdir -p $P
+          echo 'user_pref("browser.shell.checkDefaultBrowser", false);' > $P/user.js
+          $B -profile $P file:///boot/home/one.html > /boot/home/basilisk.log 2>&1 &
           for i in $(seq 120); do
             titles | grep -q 'Tab one' && break
             sleep 10
@@ -117,7 +120,7 @@ jobs:
           sleep 60
           say "shot one-tab"
           sleep 30
-          $B file:///boot/home/two.html >> /boot/home/basilisk.log 2>&1
+          $B -profile $P file:///boot/home/two.html >> /boot/home/basilisk.log 2>&1 &
           for i in $(seq 60); do
             titles | grep -q 'Tab two' && break
             sleep 10
