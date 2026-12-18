@@ -12,8 +12,8 @@ Basilisk keeps its engine, UXP, in the `platform` submodule. The Haiku changes t
 
 ## Progress
 
-Basilisk 52.9.0 runs on Haiku R1/beta6 x86_64 and on Renku OS arm64 with the official
-Basilisk branding; see
+Basilisk 52.9.0 runs on Renku OS x86_64 and arm64 (and on Haiku R1/beta6 x86_64, which
+earlier releases targeted) with the official Basilisk branding; see
 [Screenshots](#screenshots) and the [releases](https://github.com/idumych/basilisk-haiku/releases).
 Earlier builds: a [local test page](docs/screenshots/test-page-2026-11-22.png) and
 [haiku-os.org](docs/screenshots/haiku-os-org-2026-11-22.png) under the old unofficial "Snake" name.
@@ -48,6 +48,16 @@ Basilisk 52.9.0 on Haiku R1/beta6, loading https://www.haiku-os.org over HTTPS.
 
 The About window with the official Basilisk branding, over the first-run page.
 
+![Basilisk on Renku OS x86_64 showing a local test page](docs/screenshots/renku-x86_64-test-page.png)
+
+Basilisk 52.9.0-3 on Renku OS x86_64 (nightly build00123 in QEMU/KVM), showing the smoke test
+page: text, form controls, a scrolling box, a PNG and JavaScript.
+
+![The tab strip on Renku OS x86_64 with two tabs](docs/screenshots/renku-x86_64-two-tabs.png)
+
+Two tabs in 52.9.0-3: the selected tab's curved ends now match its middle (they were lighter
+in 52.9.0-2).
+
 ![Basilisk on Renku OS arm64 showing example.com over HTTPS](docs/screenshots/renku-arm64-https-example-com.png)
 
 Basilisk 52.9.0-2 on Renku OS arm64 (nightly build00107 in QEMU), loading https://example.com over HTTPS.
@@ -57,9 +67,14 @@ Basilisk 52.9.0-2 on Renku OS arm64 (nightly build00107 in QEMU), loading https:
 Download the package for your system from the
 [releases](https://github.com/idumych/basilisk-haiku/releases) and install it with pkgman:
 
-- Haiku R1/beta6 x86_64 (also Renku OS x86_64): `pkgman install ./basilisk-52.9.0-2-x86_64.hpkg`
-- Renku OS arm64: `pkgman install ./basilisk-52.9.0-2-arm64.hpkg` (tested in QEMU, not yet on
-  hardware; no WebGL or spell checking there yet)
+- Renku OS x86_64: `pkgman install ./basilisk-52.9.0-3-renku-x86_64.hpkg`
+- Renku OS arm64: `pkgman install ./basilisk-52.9.0-3-renku-arm64.hpkg` (tested in emulated
+  QEMU, not on hardware; no WebGL or spell checking there yet)
+
+Both packages ship NSPR, NSS, libevent and SQLite (x86_64 also libffi) inside
+`apps/Basilisk/lib`, so they need only what a Renku install already has. Haiku R1/beta6
+users: 52.9.0-3 wasn't tested on Haiku; use
+[52.9.0-2](https://github.com/idumych/basilisk-haiku/releases/tag/v52.9.0-2).
 
 It is an unofficial community port, not supported by the Basilisk developers.
 
@@ -90,7 +105,8 @@ and `haiku-all` merges them all for the full build.
 See [BUILDING-HAIKU.md](https://github.com/idumych/basilisk-haiku/blob/haiku-all/BUILDING-HAIKU.md) on the `haiku-all` branch:
 the HaikuPorts packages to install, the mozconfig, the build commands, and the gotchas we hit
 (Haiku R1/beta6 x86_64; about 16 GB RAM and 10 GB disk). The release packages are built from the `haiku-all` branch.
-The Renku OS arm64 package is cross-built on Linux: see [tools/haiku-arm64/README.md](tools/haiku-arm64/README.md).
+The Renku OS packages (x86_64 and arm64) are cross-built on Linux in GitHub Actions
+(`.github/workflows/build-basilisk-renku.yml`): see [tools/haiku-arm64/README.md](tools/haiku-arm64/README.md).
 
 Licence: MPL 2.0, as upstream.
 
