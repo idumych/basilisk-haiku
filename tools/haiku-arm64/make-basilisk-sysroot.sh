@@ -29,6 +29,12 @@ for name in libffi libffi_devel bzip2 bzip2_devel libjpeg_turbo libjpeg_turbo_de
 	[ -s "$P/$f" ] || sh "$HERE/ports.sh" --fetch "$f" "$P/$f"
 	"$HAIKU_ARM64/bin/package" extract -C "$S" "$P/$f"
 done
+# Symlinks to /packages/<name>/.self/... (HaikuPorts' libevent_devel) dangle outside Haiku:
+# point them into the sysroot
+find "$S/develop/lib" -type l | while read -r l; do
+	t=$(readlink "$l")
+	case $t in /packages/*/.self/*) ln -sfn "$S/${t#/packages/*/.self/}" "$l" ;; esac
+done
 # The .pc files name the installed package's path (/packages/<name>/.self), in prefix= and,
 # in some (HaikuPorts' nspr.pc and nss.pc), in Libs and Cflags too
 sed -i -E "s#^prefix( ?= ?)/packages/[^/]+/\.self#prefix\1$S#; s#/packages/[^/ ]+/\.self#$S#g" \
