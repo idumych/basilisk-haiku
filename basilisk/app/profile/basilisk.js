@@ -699,6 +699,12 @@ pref("findbar.modalHighlight", true);
 pref("accessibility.loadedInLastSession", false);
 
 #ifdef MOZ_ENABLE_NPAPI
+#ifdef MOZ_WIDGET_HAIKU
+// Haiku: NPAPI is compiled in only because WebRTC needs it (Gecko media plugins
+// use the plugin process code). There are no NPAPI plugins for Haiku, so don't
+// look for or load any.
+pref("plugin.disable", true);
+#endif
 pref("plugins.click_to_play", true);
 pref("plugins.testmode", false);
 
@@ -1245,8 +1251,16 @@ pref("media.gmp.trial-create.enabled", true);
 // -1 means no experiment is run and we use the preferred value for frecency (6h)
 pref("browser.cache.frecency_experiment", -1);
 
+#ifdef MOZ_WIDGET_HAIKU
+// Haiku: no Gecko media plugins (OpenH264, CDMs) are built for Haiku. Don't list
+// them in the add-on manager or ask Mozilla's update server for them. WebRTC uses
+// its built-in VP8/VP9 and Opus.
+pref("media.gmp-provider.enabled", false);
+pref("media.gmp-manager.updateEnabled", false);
+#else
 // Enable GMP support in the addon manager.
 pref("media.gmp-provider.enabled", true);
+#endif
 #endif /* MOZ_GMP */
 
 #ifndef RELEASE_OR_BETA
