@@ -31,20 +31,22 @@ Optional packages, used when installed:
 
 Not tested: ________
 
-### Known gaps
+### Known gaps in this port
 - WebGL is software-rendered (OSMesa/llvmpipe) and needs the optional `mesa`
   package; no hardware acceleration.
 - H.264/AAC media need the optional ffmpeg6/ffmpeg8 package.
-- No multi-process (e10s); content runs in the main process.
 - NPAPI plugins (Renku OS packages only; the Haiku R1/beta6 build has none) run
   windowless and out of process, click to play. Very few NPAPI plugins have ever
   been built for Haiku; put one in `~/config/non-packaged/add-ons/mozilla/plugins`.
-- Input methods: basic support only (dead keys and simple composition; full
-  CJK IME not verified).
-- No crash reporter, no built-in updater: update with pkgman.
+- Input methods stay on in password fields.
 - Accessibility (screen readers) is not wired up for the native Haiku widget yet.
 - Some form controls fall back to the default CSS look in vertical writing modes;
   menu check/radio marks use the default look.
+
+### Same as Basilisk on other platforms
+- Single process: UXP has no multi-process (e10s) on any platform.
+- No crash reporter: UXP removed it.
+- No built-in updater: updates come as `.hpkg` packages; install with pkgman.
 
 ### Checksums
 See SHA256SUMS.

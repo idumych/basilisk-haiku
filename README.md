@@ -67,17 +67,21 @@ Basilisk 52.9.0-2 on Renku OS arm64 (nightly build00107 in QEMU), loading https:
 Download the package for your system from the
 [releases](https://github.com/idumych/basilisk-haiku/releases) and install it with pkgman:
 
-- Renku OS x86_64: `pkgman install ./basilisk-52.9.0-3-renku-x86_64.hpkg`
-- Renku OS arm64: `pkgman install ./basilisk-52.9.0-3-renku-arm64.hpkg` (tested in emulated
+- Renku OS x86_64: `pkgman install ./basilisk-52.9.0-4-renku-x86_64.hpkg`
+- Renku OS arm64: `pkgman install ./basilisk-52.9.0-4-renku-arm64.hpkg` (tested in emulated
   QEMU, not on hardware; no WebGL or spell checking there yet)
 
 For H.264 in WebRTC calls, also install the matching `basilisk_openh264` package (Cisco's
 OpenH264 codec, built from source; see [tools/openh264/README.md](tools/openh264/README.md)).
 Without it, calls use VP8/VP9.
 
+WebRTC (camera, microphone, peer connections, data channels), input methods with
+clause highlighting, and NPAPI plugins (click to play, out of process) work on Renku OS.
+Close Basilisk before installing a new version over a running one.
+
 Both packages ship NSPR, NSS, libevent and SQLite (x86_64 also libffi) inside
 `apps/Basilisk/lib`, so they need only what a Renku install already has. Haiku R1/beta6
-users: 52.9.0-3 wasn't tested on Haiku; use
+users: 52.9.0-3 and later weren't tested on Haiku; use
 [52.9.0-2](https://github.com/idumych/basilisk-haiku/releases/tag/v52.9.0-2).
 
 It is an unofficial community port, not supported by the Basilisk developers.
