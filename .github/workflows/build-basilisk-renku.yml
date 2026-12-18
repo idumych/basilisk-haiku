@@ -6,10 +6,13 @@ name: Build Basilisk for Renku OS (x86_64, arm64)
 # ports; HaikuPorts on x86_64). It never publishes: the packages are tested in Renku VMs
 # before a release, then attached to it by hand. It runs on pushes to haiku-all that change
 # the cross build (the repository's default branch has no workflows, so workflow_dispatch
-# can't be used until it does) and by hand.
+# can't be used until it does), on every pull request into haiku-all (which can use
+# haiku-all's toolchain cache), and by hand.
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [haiku-all]
   push:
     branches: [haiku-all]
     paths:
