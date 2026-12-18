@@ -54,7 +54,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends build-essential git curl flex bison \
             texinfo zlib1g-dev libzstd-dev nasm yasm python3.12 python3.12-venv python3.12-dev \
-            zip unzip autoconf2.13 m4 perl gawk patch pkg-config file xz-utils
+            zip unzip autoconf2.13 m4 perl gawk patch pkg-config file xz-utils attr
 
       - name: Renku repository version
         id: renku

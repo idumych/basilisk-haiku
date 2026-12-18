@@ -8,7 +8,7 @@
 #   . WORK_DIR/env.sh
 #
 # Runs on an x86_64 Linux host with a C/C++ toolchain, git, curl, flex, bison, texinfo,
-# python3, zlib and zstd headers.
+# python3, setfattr (attr), zlib and zstd headers.
 #
 # The cross compiler: if WORK_DIR/generated/cross-tools-$ARCH is already there (CI copies it
 # from Renku's ghcr.io/renkuos/cross-compiler image), it is used; otherwise it is built from
@@ -128,5 +128,15 @@ export HAIKU_ARM64="$WORK" HAIKU_CROSS="$WORK" HAIKU_CROSS_ARCH=$ARCH HAIKU_CROS
 export PATH="\$HAIKU_CROSS/generated/cross-tools-$ARCH/bin:\$HAIKU_CROSS/bin:\$PATH"
 export HAIKU_ARM64_SYSROOT="\$HAIKU_CROSS/sysroot"
 export HAIKU_ARM64_VERSION="$VERSION"
+# Kit headers first (-I); the C library's after the compiler's own C++ headers (-idirafter),
+# bsd and gnu before posix (posix/features.h is an empty stand-in)
+_s=\$HAIKU_ARM64_SYSROOT/develop/headers
+_inc=""
+for _d in \$(find \$_s/os -mindepth 1 -type d) \$_s/os \$_s/be_apps/Tracker; do _inc="\$_inc -I\$_d"; done
+for _d in \$_s/bsd \$_s/gnu \$_s/posix \$_s; do _inc="\$_inc -idirafter \$_d"; done
+export CC=$TRIPLET-gcc CXX=$TRIPLET-g++
+export HAIKU_CROSS_CFLAGS="--sysroot=\$HAIKU_ARM64_SYSROOT\$_inc"
+export HAIKU_CROSS_LDFLAGS="--sysroot=\$HAIKU_ARM64_SYSROOT -B\$HAIKU_ARM64_SYSROOT/develop/lib -L\$HAIKU_ARM64_SYSROOT/develop/lib -L\$HAIKU_ARM64_SYSROOT/lib -Wl,-rpath-link=\$HAIKU_ARM64_SYSROOT/lib"
+unset _s _inc _d
 EOF
 say "done: $ARCH $VERSION"
