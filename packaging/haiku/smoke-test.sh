@@ -34,8 +34,9 @@ QEMUVM=${QEMUVM:-/home/ian/.claude/skills/beos-app-platforms/scripts/qemu-vm.sh}
 APP=${1:-/boot/home/work/xpcom/obj/dist/bin/basilisk}
 OUT=${2:-./smoke-$(date +%Y%m%d-%H%M%S)}
 APP_NAME=${APP_NAME:-$(basename "$APP")}
-PROFILE=$(printf '%s\n' "$APP_ARGS" | sed -n 's/.*-profile \([^ ]*\).*/\1/p')
 APP_ARGS=${APP_ARGS--profile /boot/home/work/smoke-profile -no-remote}
+# The word after -profile (a sed .*-profile would also match "smoke-profile -no-remote")
+PROFILE=$(printf '%s\n' "$APP_ARGS" | awk '{ for (i = 1; i < NF; i++) if ($i == "-profile") { print $(i + 1); exit } }')
 MOZLOG=${MOZLOG:-Widget:4,WidgetPopup:4,gfx2d:4,nsHaikuWidgets:5,sync}
 WAIT_START=${WAIT_START:-25}
 WAIT_PAGE=${WAIT_PAGE:-15}

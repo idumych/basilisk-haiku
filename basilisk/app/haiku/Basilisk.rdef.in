@@ -12,15 +12,14 @@ resource app_signature "application/x-vnd.Basilisk";
 /* The name the engine shows in notifications and print jobs. */
 resource(1, "UXP:APP_NAME") "Basilisk";
 
-/* One instance per signature: there is no X11 remoting on Haiku, so an
- * ordinary second launch forwards its arguments to the running instance
- * (B_ARGV_RECEIVED) and exits before touching the profile; dropped files
- * and "Open with" arrive there as B_REFS_RECEIVED. -P/-profile and
- * -no-remote give the new instance its own signature
- * (application/x-vnd.Basilisk-<hash> or a unique one), which
- * B_EXCLUSIVE_LAUNCH lets run next to the default one (B_SINGLE_LAUNCH
- * would refuse it, being one instance per executable). */
-resource app_flags B_EXCLUSIVE_LAUNCH;
+/* One instance per profile: there is no X11 remoting on Haiku, so an
+ * ordinary second launch hands its arguments, and any files the roster
+ * queued for it, to the running instance that uses the same profile
+ * (B_ARGV_RECEIVED, B_REFS_RECEIVED) and exits before touching the
+ * profile (widget/haiku/HaikuRemote.h). Instances for other profiles
+ * (-P/-profile, -no-remote) run next to it under this same signature,
+ * which B_EXCLUSIVE_LAUNCH or B_SINGLE_LAUNCH would refuse. */
+resource app_flags B_MULTIPLE_LAUNCH;
 
 /* Literal, so the release tools can read it: keep it equal to
  * basilisk/config/version.txt (and VERSION in haiku-app.env). */
