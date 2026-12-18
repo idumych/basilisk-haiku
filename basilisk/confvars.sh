@@ -12,7 +12,8 @@ MOZ_UPDATER=
 
 if test "$MOZ_WIDGET_TOOLKIT" = "windows" -o \
         "$MOZ_WIDGET_TOOLKIT" = "gtk2" -o \
-        "$MOZ_WIDGET_TOOLKIT" = "gtk3"; then
+        "$MOZ_WIDGET_TOOLKIT" = "gtk3" -o \
+        "$MOZ_WIDGET_TOOLKIT" = "haiku"; then
   MOZ_BUNDLED_FONTS=1
 fi
 
