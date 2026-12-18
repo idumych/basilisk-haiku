@@ -2,7 +2,8 @@ name: Test Basilisk on Renku OS arm64 (emulated)
 
 # Boots Renku's arm64 nightly in QEMU (emulated aarch64, no KVM) on a 20 GB disk with the
 # arm64 package from the newest "Build Basilisk for Renku OS" run that has one in its packages
-# folder, opens Basilisk with one tab and then two, and takes screenshots. Results
+# folder (for a pull request that changes this file: the PR's build of the same commit),
+# opens Basilisk with one tab and then two, and takes screenshots. Results
 # (screenshots, serial log) are uploaded for a person to look at; nothing is published.
 
 on:
@@ -16,6 +17,11 @@ on:
     branches: [haiku-all]
     paths:
       - .github/workflows/test-basilisk-renku-arm64.yml
+  # A push to another branch can't restore haiku-all's toolchain cache; a pull request can
+  pull_request:
+    branches: [haiku-all]
+    paths:
+      - .github/workflows/test-basilisk-renku-arm64.yml
 
 permissions:
   contents: read
@@ -24,7 +30,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
       GH_TOKEN: ${{ github.token }}
       W: /mnt/w
@@ -56,6 +62,20 @@ jobs:
       - name: Package from the build
         run: |
           run="${{ inputs.build_run }}"
+          # A pull request: its build of the same commit, once it has the arm64 package
+          # (up to 3 hours)
+          sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$run" ] && [ -n "$sha" ]; then
+            for t in $(seq 180); do
+              for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow build-basilisk-renku.yml \
+                  --commit "$sha" --limit 5 --json databaseId -q '.[].databaseId'); do
+                gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" -q '.artifacts[].name' \
+                  | grep -qx basilisk-renku-arm64 && { run=$id; break 2; }
+              done
+              sleep 60
+            done
+            [ -n "$run" ]
+          fi
           # Default: the newest build run that has an arm64 package (the run may still be busy
           # with x86_64)
           if [ -z "$run" ]; then
@@ -126,6 +146,10 @@ jobs:
           say "shot one-tab"
           sleep 30
           $B file:///boot/home/two.html >> /boot/home/basilisk.log 2>&1 &
+          # The second launch hands its URL to the running instance and exits
+          p2=$!
+          for i in $(seq 120); do kill -0 $p2 2> /dev/null || break; sleep 1; done
+          say "second launch: $(kill -0 $p2 2> /dev/null && echo 'still running' || echo exited) after $i s"
           for i in $(seq 60); do
             titles | grep -q 'Tab two' && break
             sleep 10
@@ -134,7 +158,9 @@ jobs:
           sleep 60
           say "shot two-tabs"
           sleep 30
-          say "teams $(ps | grep -c '/basilisk')"
+          # [/]: not the grep itself
+          say "teams $(ps | grep -c '[/]basilisk')"
+          say "roster: $(roster | grep -i basilisk | tr -s ' ')"
           ls /boot/system/var/log/*.report /boot/home/Desktop/*.report 2>/dev/null | while read -r f; do say "crash report $f"; done
           while IFS= read -r l; do say "log: $l"; done < /boot/home/basilisk.log
           say done
