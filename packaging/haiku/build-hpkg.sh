@@ -42,6 +42,7 @@ ln -s ../apps/Basilisk/basilisk "$stage/bin/basilisk"
 bundled_requires='	nspr\
 	nss\
 	libevent\
+	libffi\
 '
 if [ "$arch" = x86_64 ] && [ -z "${HAIKU_CROSS:-}" ]; then
 	# Make sure Tracker sees the app signature/icon attached at link time.
@@ -51,21 +52,27 @@ else
 	: "${HAIKU_ARM64:?set HAIKU_ARM64 to the cross toolchain folder}"
 	PATH=$HAIKU_ARM64/bin:$PATH
 fi
-if [ "$arch" = arm64 ]; then
-	deps=$HAIKU_ARM64/deps/lib
+if [ "$arch" = arm64 ] || [ -n "${HAIKU_CROSS:-}" ]; then
+	# Cross-built x86_64 (Renku) ships them too, with libffi, from HaikuPorts' packages in
+	# its sysroot: Renku x86_64 doesn't have them installed, and its pkgman couldn't fetch
+	# HaikuPorts' repository (build00123: "Operation would block").
+	if [ "$arch" = arm64 ]; then deps=$HAIKU_ARM64/deps/lib; extra=
+	else deps=$HAIKU_ARM64/sysroot-basilisk/lib; extra=libffi; fi
 	mkdir -p "$stage/apps/Basilisk/lib"
 	for lib in libnspr4 libplc4 libplds4 libnss3 libnssutil3 libsmime3 libssl3 \
 			libsoftokn3 libfreebl3 libnssckbi libsqlite3 \
-			libevent-2.1 libevent_core-2.1 libevent_extra-2.1 libevent_pthreads-2.1; do
+			libevent-2.1 libevent_core-2.1 libevent_extra-2.1 libevent_pthreads-2.1 $extra; do
 		for f in "$deps/$lib".so*; do
 			[ -e "$f" ] && cp -a "$f" "$stage/apps/Basilisk/lib/"
 		done
 	done
-	for f in libnspr4 libnss3 libsoftokn3 libsqlite3 libevent-2.1; do
+	for f in libnspr4 libnss3 libsoftokn3 libsqlite3 libevent-2.1 $extra; do
 		ls "$stage/apps/Basilisk/lib/$f".so* >/dev/null 2>&1 \
 			|| { echo "build-hpkg.sh: $f not in $deps" >&2; exit 1; }
 	done
-	bundled_requires=
+	if [ "$arch" = arm64 ]; then bundled_requires='	libffi\
+'
+	else bundled_requires=; fi
 fi
 if [ "$arch" != x86_64 ] || [ -n "${HAIKU_CROSS:-}" ]; then
 	# The host's mimeset doesn't recognise cross-built binaries; write the type and

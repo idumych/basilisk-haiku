@@ -28,8 +28,7 @@ provides		{
 # in the description.
 requires		{
 	haiku >= r1~beta6
-@BUNDLED_REQUIRES@	libffi
-	fontconfig
+@BUNDLED_REQUIRES@	fontconfig
 	freetype
 	zlib
 	libiconv
