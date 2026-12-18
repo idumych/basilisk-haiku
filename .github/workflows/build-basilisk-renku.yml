@@ -1,0 +1,138 @@
+name: Build Basilisk for Renku OS (x86_64, arm64)
+
+# Cross-builds the Renku OS .hpkg packages on Linux (tools/haiku-arm64/README.md):
+# the cross compiler comes from Renku's own image (ghcr.io/renkuos/cross-compiler), the
+# sysroot from Renku's system packages plus the ports each architecture uses (Renku's arm64
+# ports; HaikuPorts on x86_64). Manual only: the packages are tested in Renku VMs before
+# a release, then attached to it by hand.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Renku OS ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+    env:
+      ARCH: ${{ matrix.arch }}
+      W: /mnt/w
+    steps:
+      - name: Disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost \
+            /usr/local/lib/node_modules /usr/share/swift /opt/hostedtoolcache || true
+          sudo mkdir -p "$W" && sudo chown "$(id -u):$(id -g)" "$W"
+          df -h / /mnt; nproc; free -g
+
+      - uses: actions/checkout@v4
+
+      # Only the platform (UXP) submodule; thirdparty/libcxx-static is LLVM and isn't used
+      - name: Platform submodule
+        run: git submodule update --init --depth 1 platform
+
+      - name: Host packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends build-essential git curl flex bison \
+            texinfo zlib1g-dev libzstd-dev nasm yasm python3.12 python3.12-venv python3.12-dev \
+            zip unzip autoconf2.13 m4 perl gawk patch pkg-config file xz-utils
+
+      - name: Renku repository version
+        id: renku
+        run: |
+          v=$(curl -fsSL "https://renkuos.freemyip.com/repo/$ARCH/" \
+            | grep -oE "haiku-r1~[a-z0-9]+_hrev[0-9]+_[0-9]+-1-$ARCH\.hpkg" | head -1)
+          [ -n "$v" ]; echo "$v"; echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Restore toolchain and sysroot
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.W }}/tc
+          key: renku-cross-${{ matrix.arch }}-${{ steps.renku.outputs.version }}-${{ hashFiles('tools/haiku-arm64/**') }}
+
+      - name: Cross compiler from Renku's image
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          img=ghcr.io/renkuos/cross-compiler:$ARCH-latest
+          docker pull -q "$img"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$img"
+          id=$(docker create "$img")
+          mkdir -p "$W/tc/generated"
+          docker cp "$id:/tools/cross-tools-$ARCH" "$W/tc/generated/"
+          docker rm "$id" > /dev/null
+          docker rmi "$img" > /dev/null || true
+          ls "$W/tc/generated/cross-tools-$ARCH/bin"
+          "$W"/tc/generated/cross-tools-$ARCH/bin/*-unknown-haiku-gcc --version | head -1
+
+      - name: Host tools and sysroot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          ARCH=$ARCH sh tools/haiku-arm64/make-sysroot.sh "$W/tc"
+          . "$W/tc/env.sh"
+          sh tools/haiku-arm64/make-basilisk-sysroot.sh
+
+      - name: NSPR, NSS and libevent (arm64)
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.arch == 'arm64'
+        run: |
+          . "$W/tc/env.sh"
+          sh tools/haiku-arm64/build-basilisk-deps.sh
+
+      - name: Save toolchain and sysroot
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.W }}/tc
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Build
+        run: |
+          . "$W/tc/env.sh"
+          unset CC CXX
+          export BASILISK_ARM64_OBJ="$W/obj" BASILISK_CROSS_OBJ="$W/obj" BASILISK_JOBS=$(nproc)
+          export TMPDIR="$W/tmp"; mkdir -p "$TMPDIR"
+          if [ "$ARCH" = arm64 ]; then export MOZCONFIG=$PWD/mozconfig-haiku-arm64
+          else export MOZCONFIG=$PWD/mozconfig-renku-x86_64; fi
+          python3.12 platform/mach configure
+          python3.12 platform/mach build > "$W/build.log" 2>&1 || { tail -150 "$W/build.log"; exit 1; }
+          tail -20 "$W/build.log"
+
+      - name: Package
+        run: |
+          . "$W/tc/env.sh"
+          unset CC CXX
+          . ./haiku-app.env
+          make -C "$W/obj" package MOZ_DISABLE_PRECOMPILED_STARTUPCACHE=1 > "$W/package.log" 2>&1 \
+            || { tail -80 "$W/package.log"; exit 1; }
+          HAIKU_ARCH=$ARCH sh packaging/haiku/build-hpkg.sh "$W/obj" dist "$REVISION"
+          ls -l dist; sha256sum dist/*.hpkg
+          package list dist/*.hpkg | head -40
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: basilisk-renku-${{ matrix.arch }}
+          path: dist/*.hpkg
+          if-no-files-found: error
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.arch }}
+          path: |
+            ${{ env.W }}/build.log
+            ${{ env.W }}/package.log
+            ${{ env.W }}/obj/config.log
+            ${{ env.W }}/obj/js/src/config.log
+            ${{ env.W }}/tc/host-tools.log
+            ${{ env.W }}/tc/build/basilisk-deps/logs
+          if-no-files-found: ignore

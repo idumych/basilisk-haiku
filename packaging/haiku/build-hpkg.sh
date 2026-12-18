@@ -6,9 +6,10 @@
 #
 # Installs to apps/Basilisk with a Deskbar menu link and bin/basilisk.
 # x86_64: run on Haiku (needs package, mimeset).
-# arm64: run on the Linux build host with HAIKU_ARCH=arm64 and HAIKU_ARM64 set (see
-# tools/haiku-arm64/README.md); it uses the host's package and addattr, and ships
-# NSPR, NSS and libevent from $HAIKU_ARM64/deps in apps/Basilisk/lib, since Renku
+# Cross builds (arm64, and x86_64 for Renku in CI): run on the Linux build host with
+# HAIKU_ARCH set and env.sh from tools/haiku-arm64/make-sysroot.sh sourced (HAIKU_CROSS,
+# see tools/haiku-arm64/README.md); it uses the host's package and addattr. arm64 also
+# ships NSPR, NSS and libevent from $HAIKU_ARM64/deps in apps/Basilisk/lib, since Renku
 # arm64 has no packages for them. Unofficial community port.
 set -e
 
@@ -42,13 +43,15 @@ bundled_requires='	nspr\
 	nss\
 	libevent\
 '
-if [ "$arch" = x86_64 ]; then
+if [ "$arch" = x86_64 ] && [ -z "${HAIKU_CROSS:-}" ]; then
 	# Make sure Tracker sees the app signature/icon attached at link time.
 	mimeset -f "$stage/apps/Basilisk/basilisk" "$stage/apps/Basilisk/basilisk-bin" \
 		2>/dev/null || true
 else
-	: "${HAIKU_ARM64:?set HAIKU_ARM64 to the arm64 toolchain folder}"
+	: "${HAIKU_ARM64:?set HAIKU_ARM64 to the cross toolchain folder}"
 	PATH=$HAIKU_ARM64/bin:$PATH
+fi
+if [ "$arch" = arm64 ]; then
 	deps=$HAIKU_ARM64/deps/lib
 	mkdir -p "$stage/apps/Basilisk/lib"
 	for lib in libnspr4 libplc4 libplds4 libnss3 libnssutil3 libsmime3 libssl3 \
@@ -63,7 +66,9 @@ else
 			|| { echo "build-hpkg.sh: $f not in $deps" >&2; exit 1; }
 	done
 	bundled_requires=
-	# The host's mimeset doesn't recognise arm64 binaries; write the type and
+fi
+if [ "$arch" != x86_64 ] || [ -n "${HAIKU_CROSS:-}" ]; then
+	# The host's mimeset doesn't recognise cross-built binaries; write the type and
 	# signature it would have written.
 	for f in basilisk basilisk-bin; do
 		[ -f "$stage/apps/Basilisk/$f" ] || continue
