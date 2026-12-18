@@ -75,8 +75,8 @@ ac_add_options --disable-crashreporter
 ac_add_options --disable-updater
 ac_add_options --disable-maintenance-service
 # WebRTC: camera through the Media Kit, microphone and speakers through cubeb.
-# It needs NPAPI compiled in (Gecko media plugins use the plugin process code); NPAPI
-# plugins stay off at run time (plugin.disable in basilisk.js).
+# It needs NPAPI compiled in (Gecko media plugins use the plugin process code). NPAPI
+# plugins work too: windowless, out of process, click to play.
 ac_add_options --enable-webrtc
 ac_add_options --disable-dbus
 ac_add_options --disable-necko-wifi
