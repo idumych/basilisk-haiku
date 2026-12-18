@@ -109,7 +109,7 @@ cp "$src/libgmpopenh264.so.$VERSION" "$dest/libgmpopenh264.so"
 cp "$src/LICENSE" "$dest/LICENSE"
 cat > "$dest/gmpopenh264.info" <<EOF
 Name: gmpopenh264
-Description: OpenH264 $VERSION built from source for Haiku. Not covered by Cisco's H.264 patent licence.
+Description: OpenH264 $VERSION video codec for H.264 in WebRTC calls, built from source for Renku OS / Haiku.
 Version: $VERSION
 APIs: encode-video[h264], decode-video[h264]
 EOF
