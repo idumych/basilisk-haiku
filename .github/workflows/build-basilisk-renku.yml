@@ -21,6 +21,7 @@ on:
       - mozconfig-haiku-arm64
       - mozconfig-renku-x86_64
       - packaging/haiku/**
+      - tools/openh264/**
       - haiku-app.env
 
 permissions:
@@ -106,6 +107,25 @@ jobs:
         with:
           path: ${{ env.W }}/tc
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      # OpenH264 as a Gecko media plugin, for H.264 in WebRTC: its own package,
+      # basilisk_openh264, installed next to Basilisk's (tools/openh264/README.md).
+      # Built from source, so Cisco's patent licence for its binaries doesn't cover it.
+      - name: OpenH264 package
+        run: |
+          . "$W/tc/env.sh"
+          unset CC CXX
+          WORK="$W/openh264-build" sh tools/openh264/build-openh264-gmp.sh --package "$W/openh264"
+          mkdir -p dist-openh264 && mv "$W"/openh264/*.hpkg dist-openh264/
+          sha256sum dist-openh264/*.hpkg
+          package list dist-openh264/*.hpkg
+
+      - name: Upload OpenH264 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: basilisk-openh264-renku-${{ matrix.arch }}
+          path: dist-openh264/*.hpkg
+          if-no-files-found: error
 
       - name: Build
         run: |

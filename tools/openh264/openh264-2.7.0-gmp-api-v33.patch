@@ -1,0 +1,145 @@
+diff --git a/module/gmp-openh264.cpp b/module/gmp-openh264.cpp
+index db9b0577..37f6be59 100644
+--- a/module/gmp-openh264.cpp
++++ b/module/gmp-openh264.cpp
+@@ -50,6 +50,16 @@
+ #include "gmp-video-frame-i420.h"
+ #include "gmp-video-frame-encoded.h"
+ 
++#ifdef GMP_API_VERSION33_ONLY
++// Built against an older GMP API (Firefox 39-52 / UXP), whose hosts only ever
++// report kGMPVersion33. The newer fields the code below reads at versions 34-36
++// don't exist in those headers, so those branches are compiled out; with such a
++// host they never ran anyway.
++static const uint32_t kGMPVersion34 = 34;
++static const uint32_t kGMPVersion35 = 35;
++static const uint32_t kGMPVersion36 = 36;
++#endif
++
+ #include "codec_def.h"
+ #include "codec_app_def.h"
+ #include "codec_api.h"
+@@ -122,6 +132,7 @@ GMPPlatformAPI* g_platform_api = nullptr;
+ 
+ class OpenH264VideoEncoder;
+ 
++#ifndef GMP_API_VERSION33_ONLY
+ static uint32_t GMPLogLevelToWelsLogLevel(GMPLogLevel aLevel) {
+   switch (aLevel) {
+     default:
+@@ -261,6 +272,8 @@ SliceModeEnum GMPSliceToWelsSliceMode(GMPSliceMode aMode) {
+   }
+ }
+ 
++#endif
++
+ template <typename T> class SelfDestruct {
+  public:
+   SelfDestruct (T* t) : t_ (t) {}
+@@ -356,6 +369,7 @@ class OpenH264VideoEncoder : public GMPVideoEncoder, public RefCounted {
+       return;
+     }
+ 
++#ifndef GMP_API_VERSION33_ONLY
+     if (gmp_api_version_ >= kGMPVersion34) {
+       uint32_t logLevel = GMPLogLevelToWelsLogLevel(codecSettings.mLogLevel);
+       long rv = encoder_->SetOption(ENCODER_OPTION_TRACE_LEVEL, &logLevel);
+@@ -363,6 +377,7 @@ class OpenH264VideoEncoder : public GMPVideoEncoder, public RefCounted {
+         GMPLOG (GL_ERROR, "Encoder SetOption OPTION_TRACE_LEVEL failed " << rv);
+       }
+     }
++#endif
+ 
+     SEncParamExt param;
+     memset (&param, 0, sizeof (param));
+@@ -376,18 +391,24 @@ class OpenH264VideoEncoder : public GMPVideoEncoder, public RefCounted {
+             << static_cast<int> (codecSettings.mMaxFramerate));
+ 
+     // Translate parameters.
++#ifndef GMP_API_VERSION33_ONLY
+     if (gmp_api_version_ >= kGMPVersion35) {
+       param.iUsageType = GMPVideoCodecModeToWelsUsageType(codecSettings.mMode);
+-    } else if (codecSettings.mMode == kGMPScreensharing) {
++    } else
++#endif
++    if (codecSettings.mMode == kGMPScreensharing) {
+       param.iUsageType = SCREEN_CONTENT_REAL_TIME;
+     } else {
+       param.iUsageType = CAMERA_VIDEO_REAL_TIME;
+     }
+     param.iPicWidth = codecSettings.mWidth;
+     param.iPicHeight = codecSettings.mHeight;
++#ifndef GMP_API_VERSION33_ONLY
+     if (gmp_api_version_ >= kGMPVersion35) {
+       param.iRCMode = GMPRateControlModeToWelsRcModes(codecSettings.mRateControlMode);
+-    } else {
++    } else
++#endif
++    {
+       param.iRCMode = RC_BITRATE_MODE;
+     }
+     param.iTargetBitrate = codecSettings.mStartBitrate * 1000;
+@@ -434,6 +455,7 @@ class OpenH264VideoEncoder : public GMPVideoEncoder, public RefCounted {
+     layer->iSpatialBitrate = param.iTargetBitrate;
+     layer->iMaxSpatialBitrate = param.iMaxBitrate;
+ 
++#ifndef GMP_API_VERSION33_ONLY
+     if (gmp_api_version_ >= kGMPVersion35) {
+       layer->uiProfileIdc = GMPProfileToWelsProfile(codecSettings.mProfile);
+       layer->uiLevelIdc = GMPLevelToWelsLevel(codecSettings.mLevel);
+@@ -448,6 +470,7 @@ class OpenH264VideoEncoder : public GMPVideoEncoder, public RefCounted {
+     if (gmp_api_version_ >= kGMPVersion36) {
+       param.iTemporalLayerNum = codecSettings.mTemporalLayerNum;
+     }
++#endif
+ 
+     //for controlling the NAL size (normally for packetization-mode=0)
+     if (maxPayloadSize != 0) {
+@@ -717,6 +740,7 @@ class OpenH264VideoEncoder : public GMPVideoEncoder, public RefCounted {
+     uint32_t length = 0;
+     std::vector<uint32_t> lengths;
+     unsigned char temporalId = 0;
++    (void) temporalId;
+ 
+     for (int i = 0; i < encoded->iLayerNum; ++i) {
+       lengths.push_back (0);
+@@ -756,9 +780,11 @@ class OpenH264VideoEncoder : public GMPVideoEncoder, public RefCounted {
+     f->SetCompleteFrame (true);
+     f->SetBufferType (GMP_BufferLength32);
+ 
++#ifndef GMP_API_VERSION33_ONLY
+     if (gmp_api_version_ >= kGMPVersion36) {
+       f->SetTemporalLayerId (temporalId);
+     }
++#endif
+ 
+     GMPLOG (GL_DEBUG, "Encoding complete. type= "
+             << f->FrameType()
+@@ -856,6 +882,7 @@ class OpenH264VideoDecoder : public GMPVideoDecoder, public RefCounted {
+       return;
+     }
+ 
++#ifndef GMP_API_VERSION33_ONLY
+     if (gmp_api_version_ >= kGMPVersion34) {
+       if (codecSettings.mUseThreadedDecode) {
+         long rv = decoder_->SetOption(DECODER_OPTION_NUM_OF_THREADS, &coreCount);
+@@ -870,6 +897,7 @@ class OpenH264VideoDecoder : public GMPVideoDecoder, public RefCounted {
+         GMPLOG (GL_ERROR, "Decoder SetOption OPTION_TRACE_LEVEL failed " << rv);
+       }
+     }
++#endif
+ 
+     SDecodingParam param;
+     memset (&param, 0, sizeof (param));
+@@ -1169,9 +1197,11 @@ class OpenH264VideoDecoder : public GMPVideoDecoder, public RefCounted {
+     GMPLOG (GL_DEBUG, "Allocated size = "
+             << frame->AllocatedSize (kGMPYPlane));
+     frame->SetTimestamp (inputFrame->TimeStamp());
++#ifndef GMP_API_VERSION33_ONLY
+     if (gmp_api_version_ >= kGMPVersion34) {
+       frame->SetUpdatedTimestamp (decoded->uiOutYuvTimeStamp);
+     }
++#endif
+     frame->SetDuration (inputFrame->Duration());
+     if (callback_) {
+       callback_->Decoded (frame);
