@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Manual test page for input methods on Haiku/Renku (compositions in an
+     <input>, a <textarea> and a contenteditable, with an event log).
+     Not packaged. Open it with file:// in Basilisk. -->
+<html><head><meta charset="utf-8"><title>IME test</title>
+<style>
+body { font: 18px sans-serif; margin: 12px; }
+input, textarea, #ce { font-size: 22px; width: 560px; display: block; margin: 6px 0 14px; }
+#ce { border: 1px solid #888; min-height: 34px; padding: 2px; }
+#log { font: 13px monospace; white-space: pre; border: 1px solid #ccc; height: 250px; overflow: auto; }
+</style></head>
+<body>
+<label>input <input id="in" autofocus></label>
+<label>textarea <textarea id="ta" rows="2"></textarea></label>
+<label>contenteditable <div id="ce" contenteditable="true"></div></label>
+<div id="log"></div>
+<script>
+var log = document.getElementById("log"), n = 0;
+function add(s) {
+  log.textContent = (++n) + " " + s + "\n" + log.textContent.split("\n").slice(0, 14).join("\n");
+}
+["in", "ta", "ce"].forEach(function (id) {
+  var el = document.getElementById(id);
+  ["compositionstart", "compositionupdate", "compositionend"].forEach(function (t) {
+    el.addEventListener(t, function (e) { add(id + " " + t + " [" + e.data + "]"); });
+  });
+  el.addEventListener("keydown", function (e) {
+    add(id + " keydown key=" + e.key + " code=" + e.code + (e.altKey ? " alt" : "") + (e.ctrlKey ? " ctrl" : "") + " composing=" + e.isComposing);
+  });
+  el.addEventListener("input", function (e) {
+    add(id + " input value=[" + (el.value !== undefined ? el.value : el.textContent) + "]");
+  });
+  el.addEventListener("blur", function () { add(id + " blur"); });
+});
+</script></body></html>
